@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitchen Order Queue — Resource Contention Simulation</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-muted: #f0ece3;
+      --border: #ddd5c7;
+      --text: #1f2421;
+      --text-muted: #5f6660;
+      --primary: #d95d39;
+      --primary-hover: #bf4a28;
+      --secondary: #2b6cb0;
+      --secondary-hover: #21538a;
+      --waiting-bg: #fff6e5;
+      --waiting-border: #f0b429;
+      --waiting-text: #8d5400;
+      --counter-bg: #e8f5ee;
+      --counter-border: #2f855a;
+      --counter-text: #1c573a;
+      --cooking-bg: #edf4ff;
+      --cooking-border: #3182ce;
+      --cooking-text: #1e4e8c;
+      --done-bg: #eef1ef;
+      --done-border: #9aa59d;
+      --done-text: #465049;
+      --danger: #c53030;
+      --shadow: 0 4px 14px rgba(31, 36, 33, 0.06);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 36px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+
+    .student-badge {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: right;
+      min-width: 210px;
+    }
+
+    .student-badge .label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .student-badge .value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .instructions {
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .instructions h2 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .instructions ul {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .instructions li+li {
+      margin-top: 3px;
+    }
+
+    .controls-panel {
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.15s ease, opacity 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--secondary);
+      color: #fff;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--secondary-hover);
+    }
+
+    .btn-restart {
+      background: var(--surface-muted);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-restart:hover:not(:disabled) {
+      background: #e5dfd3;
+    }
+
+    .toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-wrap input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+    }
+
+    .status-banner {
+      margin-top: 14px;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-banner.is-full {
+      background: var(--waiting-bg);
+      border-color: var(--waiting-border);
+    }
+
+    .status-banner.is-released {
+      background: var(--counter-bg);
+      border-color: var(--counter-border);
+    }
+
+    .status-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.96rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .pill-counter {
+      background: var(--counter-bg);
+      color: var(--counter-text);
+      border: 1px solid var(--counter-border);
+    }
+
+    .pill-waiting {
+      background: var(--waiting-bg);
+      color: var(--waiting-text);
+      border: 1px solid var(--waiting-border);
+    }
+
+    .pill-cooking {
+      background: var(--cooking-bg);
+      color: var(--cooking-text);
+      border: 1px solid var(--cooking-border);
+    }
+
+    .pill-done {
+      background: var(--done-bg);
+      color: var(--done-text);
+      border: 1px solid var(--done-border);
+    }
+
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .metric-chip {
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+    }
+
+    .board {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .board {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .zone {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      min-height: 310px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .zone-counter {
+      border-width: 2px;
+      border-color: var(--counter-border);
+    }
+
+    .zone-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--surface-muted);
+      padding-bottom: 10px;
+    }
+
+    .zone-header h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .zone-desc {
+      margin: -4px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .slots-list,
+    .order-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slot-card,
+    .order-card {
+      border-radius: 10px;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      animation: popIn 0.2s ease-out;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .slot-empty {
+      background: #faf9f6;
+      border: 2px dashed var(--border);
+      color: var(--text-muted);
+      justify-content: center;
+      font-size: 0.88rem;
+      font-weight: 600;
+      min-height: 62px;
+      animation: none;
+    }
+
+    .order-counter {
+      background: var(--counter-bg);
+      border-color: var(--counter-border);
+    }
+
+    .order-counter.just-promoted {
+      box-shadow: 0 0 0 3px rgba(47, 133, 90, 0.28);
+    }
+
+    .order-waiting {
+      background: var(--waiting-bg);
+      border-color: var(--waiting-border);
+    }
+
+    .order-cooking {
+      background: var(--cooking-bg);
+      border-color: var(--cooking-border);
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .order-done {
+      background: var(--done-bg);
+      border-color: var(--done-border);
+      padding: 8px 12px;
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .order-id {
+      font-weight: 800;
+      font-size: 0.98rem;
+    }
+
+    .order-meta {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(49, 130, 206, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--secondary);
+      transform-origin: left center;
+      animation: cookProgress 2.2s linear forwards;
+    }
+
+    @keyframes cookProgress {
+      from {
+        transform: scaleX(0);
+      }
+
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .empty-msg {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 20px 10px;
+      background: #faf9f6;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+    }
+
+    .subsection-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin: 6px 0 0;
+    }
+
+    .log-panel {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .log-panel h3 {
+      margin: 0 0 8px;
+      font-size: 0.96rem;
+    }
+
+    .log-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      max-height: 155px;
+      overflow-y: auto;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .log-list li {
+      padding: 5px 9px;
+      background: #faf9f6;
+      border-radius: 6px;
+      border-left: 3px solid var(--border);
+    }
+
+    .log-list li.log-wait {
+      border-left-color: var(--waiting-border);
+    }
+
+    .log-list li.log-counter {
+      border-left-color: var(--counter-border);
+    }
+
+    .log-list li.log-release {
+      border-left-color: var(--secondary);
+    }
+
+    .log-time {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-right: 6px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div class="title-block">
+        <h1><span>🍽️</span> Kitchen Order Queue</h1>
+        <p class="subtitle">Topic: <strong>Kitchen Order Queue</strong> &mdash; Limited Counter Space &amp;
+          Arrival-Order (FIFO) Processing</p>
+      </div>
+      <div class="student-badge">
+        <span class="label">Student ID</span>
+        <span class="value" id="studentIdDisplay">525K0022</span>
+      </div>
+    </header>
+
+    <section class="instructions" aria-label="Instructions">
+      <h2>How to Use</h2>
+      <ul>
+        <li>Click <strong>+ Place New Order</strong> to create a customer order request.</li>
+        <li>The <strong>Order Counter</strong> (shared resource) holds up to <strong>3 orders</strong> at a time. When
+          all 3 slots are occupied, new orders must <strong>wait in the queue</strong>.</li>
+        <li>Click <strong>Kitchen: Take Next Order</strong> to process the oldest order on the counter (arrival order).
+          Taking an order releases a counter slot, allowing the first waiting order to move onto the counter.</li>
+        <li>Click <strong>Restart</strong> to clear all orders and return to the initial state.</li>
+      </ul>
+    </section>
+
+    <section class="controls-panel" aria-label="Simulation Controls">
+      <div class="btn-group">
+        <button id="btnPlaceOrder" class="btn-primary" type="button">+ Place New Order</button>
+        <button id="btnTakeOrder" class="btn-secondary" type="button" disabled>Kitchen: Take Next Order</button>
+        <button id="btnRestart" class="btn-restart" type="button">↺ Restart</button>
+      </div>
+      <label class="toggle-wrap"
+        title="Optional: automatically have the kitchen take the oldest order every 3.5 seconds">
+        <input id="chkAutoKitchen" type="checkbox" />
+        Auto-Kitchen (every 3.5s)
+      </label>
+    </section>
+
+    <section id="statusBanner" class="status-banner" aria-live="polite">
+      <div class="status-main">
+        <span id="statusPill" class="pill pill-counter">Available</span>
+        <span id="statusText">Order counter has 3 open slots. Place an order to begin.</span>
+      </div>
+      <div class="metrics">
+        <span class="metric-chip">Counter: <strong id="metricCounter">0 / 3</strong></span>
+        <span class="metric-chip">Waiting: <strong id="metricWaiting">0</strong></span>
+        <span class="metric-chip">Served: <strong id="metricServed">0</strong></span>
+      </div>
+    </section>
+
+    <main class="board">
+      <!-- Waiting Queue -->
+      <section class="zone" aria-label="Waiting Queue">
+        <div class="zone-header">
+          <h3>Waiting Queue</h3>
+          <span class="pill pill-waiting" id="waitingBadge">0 Waiting</span>
+        </div>
+        <p class="zone-desc">Orders waiting for an open slot on the counter (FIFO order).</p>
+        <div id="waitingList" class="order-list"></div>
+      </section>
+
+      <!-- Shared Resource: Order Counter -->
+      <section class="zone zone-counter" aria-label="Order Counter Shared Resource">
+        <div class="zone-header">
+          <h3>Order Counter (Shared Resource)</h3>
+          <span class="pill pill-counter" id="counterBadge">0 / 3 Used</span>
+        </div>
+        <p class="zone-desc">Holds max 3 orders. Kitchen always takes the oldest order (#1 in arrival order) first.</p>
+        <div id="counterSlots" class="slots-list"></div>
+      </section>
+
+      <!-- Kitchen Processing & Completed -->
+      <section class="zone" aria-label="Kitchen Processing">
+        <div class="zone-header">
+          <h3>Kitchen</h3>
+          <span class="pill pill-cooking" id="kitchenBadge">Idle</span>
+        </div>
+        <p class="zone-desc">Orders taken off the counter are cooked here after releasing their counter slot.</p>
+        <div id="cookingList" class="order-list"></div>
+        <div class="subsection-title">Recently Served (<span id="completedCount">0</span>)</div>
+        <div id="completedList" class="order-list"></div>
+      </section>
+    </main>
+
+    <section class="log-panel" aria-label="Event Log">
+      <h3>Activity Log</h3>
+      <ul id="eventLog" class="log-list"></ul>
+    </section>
+  </div>
+
+  <script>
+    // Replace YOUR_STUDENT_ID with your actual student ID before submitting.
+    const STUDENT_ID = "525K0022";
+
+    const COUNTER_CAPACITY = 3;
+    const COOK_DURATION_MS = 2200;
+    const AUTO_KITCHEN_INTERVAL_MS = 3500;
+
+    const DISHES = [
+      { name: "Burger & Fries", icon: "🍔" },
+      { name: "Spicy Ramen", icon: "🍜" },
+      { name: "Margherita Pizza", icon: "🍕" },
+      { name: "Chicken Tacos", icon: "🌮" },
+      { name: "Pesto Pasta", icon: "🍝" },
+      { name: "Caesar Salad", icon: "🥗" }
+    ];
+
+    const state = {
+      nextOrderNumber: 1,
+      counter: [],      // Orders currently occupying the 3-slot counter (FIFO arrival order)
+      waiting: [],      // Orders waiting because the counter is full (FIFO arrival order)
+      cooking: [],      // Orders currently being prepared by the kitchen
+      completed: [],    // Served orders (newest first for display)
+      promotedOrderId: null,
+      lastEventMessage: "Order counter has 3 open slots. Place an order to begin.",
+      lastEventTone: "normal", // "normal" | "full" | "released"
+      logs: [],
+      cookTimers: new Set(),
+      autoKitchenTimer: null
+    };
+
+    const el = {
+      studentIdDisplay: document.getElementById("studentIdDisplay"),
+      btnPlaceOrder: document.getElementById("btnPlaceOrder"),
+      btnTakeOrder: document.getElementById("btnTakeOrder"),
+      btnRestart: document.getElementById("btnRestart"),
+      chkAutoKitchen: document.getElementById("chkAutoKitchen"),
+      statusBanner: document.getElementById("statusBanner"),
+      statusPill: document.getElementById("statusPill"),
+      statusText: document.getElementById("statusText"),
+      metricCounter: document.getElementById("metricCounter"),
+      metricWaiting: document.getElementById("metricWaiting"),
+      metricServed: document.getElementById("metricServed"),
+      waitingBadge: document.getElementById("waitingBadge"),
+      counterBadge: document.getElementById("counterBadge"),
+      kitchenBadge: document.getElementById("kitchenBadge"),
+      waitingList: document.getElementById("waitingList"),
+      counterSlots: document.getElementById("counterSlots"),
+      cookingList: document.getElementById("cookingList"),
+      completedList: document.getElementById("completedList"),
+      completedCount: document.getElementById("completedCount"),
+      eventLog: document.getElementById("eventLog")
+    };
+
+    el.studentIdDisplay.textContent = STUDENT_ID;
+
+    function formatTime() {
+      const now = new Date();
+      return now.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function addLog(message, type) {
+      state.logs.unshift({ time: formatTime(), message, type });
+      if (state.logs.length > 30) {
+        state.logs.pop();
+      }
+    }
+
+    function placeOrder() {
+      const id = state.nextOrderNumber++;
+      const dish = DISHES[(id - 1) % DISHES.length];
+      const order = { id, dishName: dish.name, icon: dish.icon };
+      state.promotedOrderId = null;
+
+      if (state.counter.length < COUNTER_CAPACITY) {
+        state.counter.push(order);
+        state.lastEventMessage = `Order #${order.id} (${order.dishName}) placed on the counter (${state.counter.length}/${COUNTER_CAPACITY} slots used).`;
+        state.lastEventTone = state.counter.length === COUNTER_CAPACITY ? "full" : "normal";
+        addLog(`Order #${order.id} (${order.dishName}) placed directly onto Counter (${state.counter.length}/${COUNTER_CAPACITY}).`, "log-counter");
+      } else {
+        state.waiting.push(order);
+        state.lastEventMessage = `Counter is FULL (3/3)! Order #${order.id} (${order.dishName}) must wait in line (#${state.waiting.length} in queue).`;
+        state.lastEventTone = "full";
+        addLog(`Counter FULL — Order #${order.id} (${order.dishName}) entered Waiting Queue (position #${state.waiting.length}).`, "log-wait");
+      }
+
+      render();
+    }
+
+    function takeNextOrder() {
+      if (state.counter.length === 0) {
+        return;
+      }
+
+      // Kitchen takes the oldest order from the counter (FIFO arrival order)
+      const takenOrder = state.counter.shift();
+      takenOrder.cookStartedAt = Date.now();
+      state.cooking.push(takenOrder);
+      state.promotedOrderId = null;
+
+      // Release counter slot: if any order is waiting, move the first waiting order onto the counter
+      if (state.waiting.length > 0) {
+        const nextWaiting = state.waiting.shift();
+        state.counter.push(nextWaiting);
+        state.promotedOrderId = nextWaiting.id;
+        state.lastEventMessage = `Kitchen took Order #${takenOrder.id} and released a counter slot — Waiting Order #${nextWaiting.id} moved onto the counter!`;
+        state.lastEventTone = "released";
+        addLog(`Kitchen took Order #${takenOrder.id} (slot released) → Waiting Order #${nextWaiting.id} moved onto Counter.`, "log-release");
+      } else {
+        state.lastEventMessage = `Kitchen took Order #${takenOrder.id} and released a counter slot (${state.counter.length}/${COUNTER_CAPACITY} used).`;
+        state.lastEventTone = "released";
+        addLog(`Kitchen took Order #${takenOrder.id} — Counter slot released (${state.counter.length}/${COUNTER_CAPACITY} used).`, "log-release");
+      }
+
+      // Simulate preparation time in the kitchen before marking as served
+      const timerId = setTimeout(() => {
+        state.cookTimers.delete(timerId);
+        const idx = state.cooking.findIndex((o) => o.id === takenOrder.id);
+        if (idx !== -1) {
+          const [doneOrder] = state.cooking.splice(idx, 1);
+          state.completed.unshift(doneOrder);
+          addLog(`Order #${doneOrder.id} (${doneOrder.dishName}) finished cooking and was served.`, "log-counter");
+          render();
+        }
+      }, COOK_DURATION_MS);
+
+      state.cookTimers.add(timerId);
+      render();
+    }
+
+    function setAutoKitchen(enabled) {
+      if (state.autoKitchenTimer) {
+        clearInterval(state.autoKitchenTimer);
+        state.autoKitchenTimer = null;
+      }
+      if (enabled) {
+        state.autoKitchenTimer = setInterval(() => {
+          if (state.counter.length > 0) {
+            takeNextOrder();
+          }
+        }, AUTO_KITCHEN_INTERVAL_MS);
+      }
+    }
+
+    function restartSimulation() {
+      for (const timerId of state.cookTimers) {
+        clearTimeout(timerId);
+      }
+      state.cookTimers.clear();
+      el.chkAutoKitchen.checked = false;
+      setAutoKitchen(false);
+
+      state.nextOrderNumber = 1;
+      state.counter = [];
+      state.waiting = [];
+      state.cooking = [];
+      state.completed = [];
+      state.promotedOrderId = null;
+      state.lastEventMessage = "Simulation restarted. Order counter has 3 open slots.";
+      state.lastEventTone = "normal";
+      state.logs = [];
+      addLog("Simulation restarted to initial empty state.", "log-counter");
+
+      render();
+    }
+
+    function renderWaitingQueue() {
+      if (state.waiting.length === 0) {
+        el.waitingList.innerHTML = `<div class="empty-msg">No orders waiting. New orders go straight to the counter while space is available.</div>`;
+        return;
+      }
+
+      el.waitingList.innerHTML = state.waiting
+        .map((order, idx) => `
+          <div class="order-card order-waiting">
+            <div>
+              <div class="order-id">${order.icon} Order #${order.id} &mdash; ${order.dishName}</div>
+              <div class="order-meta">Queue position #${idx + 1} &bull; Blocked until counter frees a slot</div>
+            </div>
+            <span class="pill pill-waiting">Waiting</span>
+          </div>
+        `)
+        .join("");
+    }
+
+    function renderCounter() {
+      const slotsHtml = [];
+
+      for (let i = 0; i < COUNTER_CAPACITY; i++) {
+        const order = state.counter[i];
+        if (order) {
+          const isOldest = i === 0;
+          const promotedClass = order.id === state.promotedOrderId ? " just-promoted" : "";
+          const roleNote = isOldest ? "Next for kitchen (earliest arrival)" : `Counter slot ${i + 1}`;
+          slotsHtml.push(`
+            <div class="order-card order-counter${promotedClass}">
+              <div>
+                <div class="order-id">${order.icon} Order #${order.id} &mdash; ${order.dishName}</div>
+                <div class="order-meta">${roleNote}</div>
+              </div>
+              <span class="pill pill-counter">${isOldest ? "Using · Next" : "Using Slot"}</span>
+            </div>
+          `);
+        } else {
+          slotsHtml.push(`<div class="slot-card slot-empty">Slot ${i + 1} &mdash; Open (Available)</div>`);
+        }
+      }
+
+      el.counterSlots.innerHTML = slotsHtml.join("");
+    }
+
+    function renderKitchen() {
+      if (state.cooking.length === 0) {
+        el.cookingList.innerHTML = `<div class="empty-msg">Kitchen is idle. Click "Kitchen: Take Next Order" when an order is on the counter.</div>`;
+      } else {
+        el.cookingList.innerHTML = state.cooking
+          .map((order) => {
+            const elapsed = Math.min(COOK_DURATION_MS, Math.max(0, Date.now() - order.cookStartedAt));
+            return `
+            <div class="order-card order-cooking">
+              <div class="order-top">
+                <div class="order-id">${order.icon} Order #${order.id} &mdash; ${order.dishName}</div>
+                <span class="pill pill-cooking">Cooking</span>
+              </div>
+              <div class="order-meta">Counter slot released &bull; Preparing in kitchen</div>
+              <div class="progress-track"><div class="progress-fill" style="animation-delay: -${elapsed}ms;"></div></div>
+            </div>
+          `;
+          })
+          .join("");
+      }
+
+      el.completedCount.textContent = String(state.completed.length);
+
+      if (state.completed.length === 0) {
+        el.completedList.innerHTML = `<div class="empty-msg">No orders served yet.</div>`;
+      } else {
+        el.completedList.innerHTML = state.completed
+          .slice(0, 5)
+          .map((order) => `
+            <div class="order-card order-done">
+              <div class="order-id">${order.icon} Order #${order.id} &mdash; ${order.dishName}</div>
+              <span class="pill pill-done">Served</span>
+            </div>
+          `)
+          .join("");
+      }
+    }
+
+    function renderStatusAndControls() {
+      const counterUsed = state.counter.length;
+      const waitingCount = state.waiting.length;
+      const isFull = counterUsed >= COUNTER_CAPACITY;
+
+      el.metricCounter.textContent = `${counterUsed} / ${COUNTER_CAPACITY}`;
+      el.metricWaiting.textContent = String(waitingCount);
+      el.metricServed.textContent = String(state.completed.length);
+
+      el.waitingBadge.textContent = `${waitingCount} Waiting`;
+      el.counterBadge.textContent = `${counterUsed} / ${COUNTER_CAPACITY} Used`;
+      el.kitchenBadge.textContent = state.cooking.length > 0 ? `${state.cooking.length} Cooking` : "Idle";
+
+      el.statusBanner.classList.remove("is-full", "is-released");
+      if (state.lastEventTone === "released") {
+        el.statusBanner.classList.add("is-released");
+        el.statusPill.className = "pill pill-counter";
+        el.statusPill.textContent = isFull ? "Slot Released · Refilled" : "Slot Released";
+      } else if (isFull) {
+        el.statusBanner.classList.add("is-full");
+        el.statusPill.className = "pill pill-waiting";
+        el.statusPill.textContent = waitingCount > 0 ? "Full · Queue Waiting" : "Counter Full";
+      } else {
+        el.statusPill.className = "pill pill-counter";
+        el.statusPill.textContent = counterUsed === 0 ? "Available" : "In Use";
+      }
+
+      el.statusText.textContent = state.lastEventMessage;
+
+      if (counterUsed > 0) {
+        el.btnTakeOrder.disabled = false;
+        el.btnTakeOrder.textContent = `Kitchen: Take Order #${state.counter[0].id}`;
+      } else {
+        el.btnTakeOrder.disabled = true;
+        el.btnTakeOrder.textContent = "Kitchen: Take Next Order";
+      }
+    }
+
+    function renderLog() {
+      el.eventLog.innerHTML = state.logs
+        .map((entry) => `<li class="${entry.type}"><span class="log-time">[${entry.time}]</span>${entry.message}</li>`)
+        .join("");
+    }
+
+    function render() {
+      renderStatusAndControls();
+      renderWaitingQueue();
+      renderCounter();
+      renderKitchen();
+      renderLog();
+    }
+
+    el.btnPlaceOrder.addEventListener("click", placeOrder);
+    el.btnTakeOrder.addEventListener("click", takeNextOrder);
+    el.btnRestart.addEventListener("click", restartSimulation);
+    el.chkAutoKitchen.addEventListener("change", (e) => setAutoKitchen(e.target.checked));
+
+    addLog("Ready. Order counter capacity is 3 orders.", "log-counter");
+    render();
+  </script>
+</body>
+
+</html>
